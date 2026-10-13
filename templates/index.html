@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en" x-data="app()" x-init="init()">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Attendance — ZKTeco</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#f1f5f9; --sur:#fff; --bdr:#e2e8f0; --bdr-f:#3b82f6;
+      --tx:#0f172a; --tx-m:#64748b; --tx-f:#94a3b8;
+      --ac:#3b82f6; --ac-h:#2563eb;
+      --grn:#16a34a; --grn-bg:#f0fdf4; --grn-bd:#bbf7d0;
+      --blu-bg:#eff6ff; --blu-bd:#bfdbfe;
+      --red:#dc2626; --red-bg:#fef2f2;
+      --amb-bg:#fffbeb; --amb-tx:#92400e;
+      --r:8px; --rs:5px;
+      --sh:0 1px 3px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04);
+      --sh-md:0 4px 12px rgba(0,0,0,.08),0 2px 4px rgba(0,0,0,.04);
+    }
+    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; font-size:14px; line-height:1.5; background:var(--bg); color:var(--tx); min-height:100vh; }
+
+    /* Nav */
+    nav { background:#0f172a; color:#fff; padding:0 20px; height:52px; display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:50; }
+    .nav-brand { font-size:15px; font-weight:600; }
+    .nav-sp    { flex:1; }
+    .status-badge { font-size:12px; font-weight:500; padding:4px 12px; border-radius:20px; }
+    .status-badge.on  { background:#166534; color:#bbf7d0; }
+    .status-badge.off { background:#1e293b; color:#64748b; }
+
+    /* Layout */
+    main { max-width:1320px; margin:0 auto; padding:20px; display:flex; flex-direction:column; gap:14px; }
+
+    /* Tabs */
+    .tab-bar { display:flex; gap:4px; border-bottom:2px solid var(--bdr); padding-bottom:0; }
+    .tab-btn {
+      padding:8px 18px; border:none; background:none; font-size:13px; font-weight:500;
+      color:var(--tx-m); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-2px;
+      transition:color .12s, border-color .12s;
+    }
+    .tab-btn:hover  { color:var(--tx); }
+    .tab-btn.active { color:var(--ac); border-bottom-color:var(--ac); }
+
+    /* Card */
+    .card { background:var(--sur); border:1px solid var(--bdr); border-radius:var(--r); box-shadow:var(--sh); }
+    .card-head { padding:10px 16px; border-bottom:1px solid var(--bdr); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--tx-m); }
+    .card-body { padding:16px; display:flex; flex-direction:column; gap:12px; }
+
+    /* Grid */
+    .g2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .g3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+    @media(max-width:820px){.g2,.g3{grid-template-columns:1fr;}}
+
+    /* Forms */
+    .field { display:flex; flex-direction:column; gap:4px; }
+    label  { font-size:12px; font-weight:500; color:var(--tx-m); }
+    input[type="text"],input[type="number"],input[type="date"],select,textarea {
+      border:1px solid var(--bdr); border-radius:var(--rs); padding:7px 10px;
+      font-size:13px; color:var(--tx); background:#fff; outline:none;
+      width:100%; font-family:inherit; transition:border-color .12s,box-shadow .12s;
+    }
+    input:focus,select:focus,textarea:focus { border-color:var(--bdr-f); box-shadow:0 0 0 3px rgba(59,130,246,.12); }
+
+    .row { display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
+    .row .field { flex:1; min-width:90px; }
+    .row .field.sm { flex:0 0 85px; }
+
+    /* Buttons */
+    button { border:none; border-radius:var(--rs); cursor:pointer; font-size:13px; font-weight:500; padding:7px 14px; font-family:inherit; transition:background .12s,opacity .12s; white-space:nowrap; line-height:1.4; }
+    button:disabled { opacity:.4; cursor:not-allowed; }
+    .btn-primary { background:var(--ac); color:#fff; }
+    .btn-primary:hover:not(:disabled) { background:var(--ac-h); }
+    .btn-success { background:#15803d; color:#fff; }
+    .btn-success:hover:not(:disabled) { background:#166534; }
+    .btn-ghost   { background:#f8fafc; color:var(--tx); border:1px solid var(--bdr); }
+    .btn-ghost:hover:not(:disabled)   { background:#f1f5f9; }
+    .btn-danger  { background:var(--red-bg); color:var(--red); border:1px solid #fecaca; }
+    .btn-danger:hover:not(:disabled)  { background:#fee2e2; }
+    .btn-dark    { background:#1e293b; color:#e2e8f0; }
+    .btn-dark:hover:not(:disabled)    { background:#0f172a; }
+    .btn-sm { padding:5px 10px; font-size:12px; }
+    .btn-row { display:flex; gap:8px; flex-wrap:wrap; }
+
+    /* Preset buttons */
+    .preset-btn { padding:5px 12px; font-size:12px; background:#f1f5f9; border:1px solid var(--bdr); color:var(--tx-m); border-radius:var(--rs); cursor:pointer; transition:all .12s; }
+    .preset-btn:hover { background:var(--ac); color:#fff; border-color:var(--ac); }
+
+    /* Device selector */
+    .dev-row { display:flex; gap:6px; align-items:center; }
+    .dev-row select { flex:1; }
+
+    /* Toast */
+    .toast { padding:10px 16px; border-radius:var(--rs); font-size:13px; font-weight:500; border:1px solid transparent; }
+    .toast.ok    { background:var(--grn-bg); color:var(--grn); border-color:var(--grn-bd); }
+    .toast.warn  { background:var(--amb-bg); color:var(--amb-tx); border-color:#fde68a; }
+    .toast.error { background:var(--red-bg); color:var(--red);   border-color:#fecaca; }
+
+    /* Summary counts */
+    .sum-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    .sum-item { background:var(--sur); border:1px solid var(--bdr); border-radius:var(--r); padding:14px 18px; text-align:center; }
+    .sum-item .n { font-size:28px; font-weight:700; line-height:1; }
+    .sum-item .l { font-size:12px; color:var(--tx-m); margin-top:4px; }
+    .sum-item.g .n { color:#15803d; }
+    .sum-item.b .n { color:#2563eb; }
+    .sum-item.s .n { color:#475569; }
+
+    /* Table */
+    .tbl-card { background:var(--sur); border:1px solid var(--bdr); border-radius:var(--r); box-shadow:var(--sh); overflow:hidden; }
+    .tbl-toolbar { padding:10px 16px; border-bottom:1px solid var(--bdr); display:flex; align-items:center; gap:12px; }
+    .tbl-toolbar .meta { font-size:12px; color:var(--tx-m); flex:1; }
+    .tbl-toolbar input { max-width:220px; }
+    .tbl-wrap { overflow:auto; max-height:460px; }
+    .tbl-wrap::-webkit-scrollbar { width:5px; height:5px; }
+    .tbl-wrap::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:3px; }
+    table { width:100%; border-collapse:collapse; }
+    thead { position:sticky; top:0; z-index:5; }
+    th { padding:8px 14px; text-align:left; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--tx-m); background:#f8fafc; border-bottom:1px solid var(--bdr); cursor:pointer; user-select:none; white-space:nowrap; }
+    th:hover { color:var(--tx); }
+    th.sort-asc::after  { content:" ↑"; color:var(--ac); }
+    th.sort-desc::after { content:" ↓"; color:var(--ac); }
+    td { padding:7px 14px; border-bottom:1px solid var(--bdr); font-size:13px; }
+    tbody tr:last-child td { border-bottom:none; }
+    tbody tr:hover { filter:brightness(.97); cursor:pointer; }
+    .row-in  { background:var(--grn-bg); }
+    .row-out { background:var(--blu-bg); }
+
+    /* Badges */
+    .badge { display:inline-block; padding:2px 9px; border-radius:20px; font-size:11px; font-weight:600; }
+    .badge.in  { background:#dcfce7; color:#166534; }
+    .badge.out { background:#dbeafe; color:#1d4ed8; }
+    .badge.dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; }
+    .badge.dot.grn { background:#22c55e; }
+    .badge.dot.red { background:#ef4444; }
+
+    /* Live cards */
+    .live-card-head { display:flex; align-items:baseline; gap:8px; }
+    .live-count { font-size:28px; font-weight:700; line-height:1; }
+    .live-count.grn { color:#15803d; }
+    .live-count.red { color:#b91c1c; }
+    .live-lbl   { font-size:13px; color:var(--tx-m); }
+    .live-list  { margin-top:8px; display:flex; flex-direction:column; gap:4px; max-height:320px; overflow-y:auto; }
+    .live-row   { display:flex; align-items:center; gap:8px; padding:7px 10px; background:#f8fafc; border-radius:var(--rs); border:1px solid var(--bdr); font-size:13px; }
+    .live-row .name { flex:1; font-weight:500; }
+    .live-row .dept { font-size:12px; color:var(--tx-m); }
+    .live-row .time { font-size:11px; color:var(--tx-f); font-family:monospace; }
+    .as-of { font-size:11px; color:var(--tx-f); margin-top:6px; }
+
+    /* Toggle */
+    .toggle-wrap { display:flex; align-items:center; gap:10px; }
+    .toggle { position:relative; width:40px; height:22px; }
+    .toggle input { opacity:0; width:0; height:0; }
+    .toggle-slider { position:absolute; inset:0; background:#cbd5e1; border-radius:11px; cursor:pointer; transition:background .15s; }
+    .toggle-slider::before { content:""; position:absolute; width:16px; height:16px; left:3px; top:3px; background:#fff; border-radius:50%; transition:transform .15s; }
+    .toggle input:checked + .toggle-slider { background:var(--grn); }
+    .toggle input:checked + .toggle-slider::before { transform:translateX(18px); }
+
+    /* Alias table */
+    .alias-search { max-width:260px; }
+    .alias-row td { vertical-align:middle; }
+    .alias-uid { font-family:monospace; font-size:12px; color:var(--tx-m); }
+
+    /* Mono */
+    .mono { font-family:"SF Mono","Fira Code","Consolas","Courier New",monospace; font-size:12px; }
+
+    /* Empty */
+    .empty { background:var(--sur); border:1px solid var(--bdr); border-radius:var(--r); padding:48px; text-align:center; color:var(--tx-f); font-size:13px; }
+
+    /* Dropdown */
+    .dd { position:relative; }
+    .dd-menu { position:absolute; top:calc(100% + 4px); left:0; min-width:130px; background:#fff; border:1px solid var(--bdr); border-radius:var(--r); box-shadow:var(--sh-md); overflow:hidden; z-index:60; }
+    .dd-menu button { width:100%; text-align:left; padding:9px 14px; background:none; border-radius:0; color:var(--tx); }
+    .dd-menu button:hover { background:#f8fafc; }
+    .dd-up { bottom:calc(100% + 4px); top:auto; }
+
+    /* Modal */
+    .overlay { position:fixed; inset:0; z-index:100; background:rgba(15,23,42,.5); display:flex; align-items:center; justify-content:center; padding:20px; }
+    .modal { background:#fff; border-radius:10px; box-shadow:0 25px 60px rgba(0,0,0,.18); width:100%; max-width:420px; padding:24px; }
+    .modal-lg { max-width:760px; max-height:84vh; display:flex; flex-direction:column; }
+    .modal-title { font-size:16px; font-weight:600; margin-bottom:18px; }
+    .modal-fields { display:flex; flex-direction:column; gap:12px; }
+    .modal-foot { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; }
+
+    /* Spinner */
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .spin { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.3); border-top-color:#fff; border-radius:50%; animation:spin .65s linear infinite; vertical-align:middle; }
+    .spin-dark { border-color:rgba(0,0,0,.1); border-top-color:var(--tx-m); }
+
+    /* Sync status */
+    .sync-status-row { display:flex; align-items:center; gap:10px; padding:10px 14px; background:#f8fafc; border-radius:var(--rs); border:1px solid var(--bdr); font-size:13px; }
+    .sync-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+    .sync-dot.ok   { background:#22c55e; }
+    .sync-dot.busy { background:#f59e0b; animation:pulse 1s ease-in-out infinite; }
+    .sync-dot.err  { background:#ef4444; }
+    .sync-dot.off  { background:#cbd5e1; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    [x-cloak] { display:none !important; }
+  </style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav>
+  <span class="nav-brand">ZKTeco Attendance</span>
+  <span class="nav-sp"></span>
+  <span class="status-badge" :class="connected?'on':'off'"
+        x-text="connected ? 'Connected — '+(connectedDevice?.name??'') : 'Not Connected'"></span>
+</nav>
+
+<main>
+
+  <!-- Connection Card (always visible) -->
+  <div class="card">
+    <div class="card-head">Device Connection</div>
+    <div class="card-body">
+      <div class="row">
+        <div class="field" style="flex:0 0 200px">
+          <label>Saved Device</label>
+          <div class="dev-row">
+            <select x-model="selectedDeviceName" @change="onDeviceSelect()">
+              <option value="">— select —</option>
+              <template x-for="d in devices" :key="d.name">
+                <option :value="d.name" x-text="d.name"></option>
+              </template>
+            </select>
+            <button class="btn-ghost btn-sm" @click="openEditModal()" :disabled="!selectedDeviceName">Edit</button>
+            <button class="btn-danger btn-sm" @click="deleteDevice()" :disabled="!selectedDeviceName">Del</button>
+            <button class="btn-primary btn-sm" @click="openAddModal()">+ Add</button>
+          </div>
+        </div>
+        <div class="field"><label>IP Address</label><input type="text" x-model="form.ip" placeholder="192.168.1.100"/></div>
+        <div class="field sm"><label>Port</label><input type="number" x-model="form.port" placeholder="4370"/></div>
+        <div class="field"><label>Name</label><input type="text" x-model="form.name" placeholder="Device name"/></div>
+        <div class="field" style="flex:0 0 auto;justify-content:flex-end">
+          <label>&nbsp;</label>
+          <div class="btn-row">
+            <button class="btn-primary" @click="connectDevice()" :disabled="connecting||connected">
+              <span x-show="!connecting">Connect</span>
+              <span x-show="connecting"><span class="spin"></span> Connecting</span>
+            </button>
+            <button class="btn-ghost" @click="disconnectDevice()" :disabled="!connected">Disconnect</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tab-bar">
+    <button class="tab-btn" :class="{active:tab==='logs'}"    @click="tab='logs'">Logs</button>
+    <button class="tab-btn" :class="{active:tab==='live'}"    @click="tab='live'">Live</button>
+    <button class="tab-btn" :class="{active:tab==='summary'}" @click="tab='summary'">Summary</button>
+    <button class="tab-btn" :class="{active:tab==='settings'}" @click="tab='settings'">Settings</button>
+  </div>
+
+  <!-- Toast (shared) -->
+  <div x-show="statusMsg" x-cloak x-transition class="toast" :class="statusType" x-text="statusMsg"></div>
+
+  <!-- ───────── LOGS TAB ───────── -->
+  <div x-show="tab==='logs'" x-cloak>
+    <div class="card">
+      <div class="card-head">Filters &amp; Actions</div>
+      <div class="card-body">
+        <div class="row">
+          <div class="field"><label>Start Date</label><input type="date" x-model="filter.start"/></div>
+          <div class="field"><label>End Date</label><input type="date" x-model="filter.end"/></div>
+          <div class="field">
+            <label>Person</label>
+            <select x-model="filter.person">
+              <option value="">All employees</option>
+              <template x-for="p in personOptions" :key="p.id">
+                <option :value="p.id" x-text="p.name"></option>
+              </template>
+            </select>
+          </div>
+          <div class="field" style="flex:0 0 auto; justify-content:flex-end">
+            <label>&nbsp;</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="preset-btn" @click="setPreset('today')">Today</button>
+              <button class="preset-btn" @click="setPreset('week')">This Week</button>
+              <button class="preset-btn" @click="setPreset('month')">This Month</button>
+              <button class="preset-btn" @click="setPreset('last_month')">Last Month</button>
+            </div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-success" @click="fetchLive()" :disabled="!connected||loading">
+            <span x-show="!loading">Get Live Logs</span>
+            <span x-show="loading"><span class="spin"></span> Fetching</span>
+          </button>
+          <button class="btn-ghost" @click="fetchCache()" :disabled="loading">From Cache</button>
+          <div class="dd" x-data="{open:false}">
+            <button class="btn-dark" @click="open=!open" :disabled="records.length===0">Export ▾</button>
+            <div class="dd-menu" x-show="open" @click.outside="open=false" x-cloak>
+              <button @click="exportData('csv');open=false">CSV</button>
+              <button @click="exportData('excel');open=false">Excel</button>
+              <button @click="exportData('pdf');open=false">PDF</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sum-grid" x-show="records.length>0" x-cloak>
+      <div class="sum-item g"><div class="n" x-text="logSummary.checkins"></div><div class="l">Check-ins</div></div>
+      <div class="sum-item b"><div class="n" x-text="logSummary.checkouts"></div><div class="l">Check-outs</div></div>
+      <div class="sum-item s"><div class="n" x-text="logSummary.users"></div><div class="l">Unique Users</div></div>
+    </div>
+
+    <div class="tbl-card" x-show="records.length>0||loading" x-cloak>
+      <div class="tbl-toolbar">
+        <span class="meta" x-text="sortedRecords.length+' records'+(dataSource==='cache'?' (cached)':' (live)')"></span>
+        <input type="text" x-model="searchQ" placeholder="Search..."/>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <template x-for="col in logColumns" :key="col.key">
+              <th :class="sortCol===col.key?'sort-'+sortDir:''" @click="setSort(col.key)" x-text="col.label"></th>
+            </template>
+          </tr></thead>
+          <tbody>
+            <template x-for="(rec,i) in sortedRecords" :key="i">
+              <tr :class="rec.status==='Check In'?'row-in':'row-out'" @dblclick="openDetail(rec.user_id,rec.user_name)">
+                <td class="mono" x-text="rec.user_id"></td>
+                <td x-text="rec.user_name"></td>
+                <td x-text="rec.department"></td>
+                <td class="mono" x-text="rec.timestamp.slice(0,10)"></td>
+                <td class="mono" x-text="rec.timestamp.slice(11,19)"></td>
+                <td><span class="badge" :class="rec.status==='Check In'?'in':'out'" x-text="rec.status"></span></td>
+              </tr>
+            </template>
+            <tr x-show="sortedRecords.length===0&&!loading">
+              <td colspan="6" style="text-align:center;padding:24px;color:#94a3b8;">No records match.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="empty" x-show="records.length===0&&!loading" x-cloak>No records loaded yet. Try "Get Live Logs" or "From Cache".</div>
+  </div>
+
+  <!-- ───────── LIVE TAB ───────── -->
+  <div x-show="tab==='live'" x-cloak>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+      <span class="as-of" x-text="liveAsOf ? 'Updated '+relTime(liveAsOf) : 'Not loaded yet'"></span>
+      <button class="btn-ghost btn-sm" @click="loadLive()" :disabled="liveLoading">
+        <span x-show="!liveLoading">Refresh</span>
+        <span x-show="liveLoading"><span class="spin spin-dark"></span></span>
+      </button>
+    </div>
+    <div class="g2">
+      <!-- Who's In -->
+      <div class="card">
+        <div class="card-head">Currently In</div>
+        <div class="card-body">
+          <div class="live-card-head">
+            <span class="badge dot grn"></span>
+            <span class="live-count grn" x-text="inNow.length"></span>
+            <span class="live-lbl">employees on-site</span>
+          </div>
+          <div class="live-list">
+            <template x-for="rec in inNow" :key="rec.user_id">
+              <div class="live-row">
+                <span class="badge dot grn"></span>
+                <span class="name" x-text="rec.user_name"></span>
+                <span class="dept" x-text="rec.department"></span>
+                <span class="time" x-text="rec.timestamp.slice(11,16)"></span>
+              </div>
+            </template>
+            <div x-show="inNow.length===0" style="text-align:center;padding:24px;color:#94a3b8;font-size:13px;">No one checked in today.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Absent Today -->
+      <div class="card">
+        <div class="card-head">Absent Today</div>
+        <div class="card-body">
+          <div class="live-card-head">
+            <span class="badge dot red"></span>
+            <span class="live-count red" x-text="absentToday.length"></span>
+            <span class="live-lbl">not seen today</span>
+          </div>
+          <div class="live-list">
+            <template x-for="rec in absentToday" :key="rec.user_id">
+              <div class="live-row">
+                <span class="badge dot red"></span>
+                <span class="name" x-text="rec.user_name"></span>
+                <span class="dept" x-text="rec.department"></span>
+              </div>
+            </template>
+            <div x-show="absentToday.length===0&&aliases&&Object.keys(aliases).length>0" style="text-align:center;padding:24px;color:#94a3b8;font-size:13px;">Everyone is present.</div>
+            <div x-show="!aliases||Object.keys(aliases).length===0" style="text-align:center;padding:24px;color:#94a3b8;font-size:13px;">Add employees in Settings to track absences.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p style="font-size:12px;color:var(--tx-f);margin-top:6px;">Live tab reads from cache. Enable Auto-sync in Settings to keep it fresh automatically.</p>
+  </div>
+
+  <!-- ───────── SUMMARY TAB ───────── -->
+  <div x-show="tab==='summary'" x-cloak>
+    <div class="card">
+      <div class="card-head">Per-Employee Summary</div>
+      <div class="card-body">
+        <div class="row">
+          <div class="field"><label>Start Date</label><input type="date" x-model="sumFilter.start"/></div>
+          <div class="field"><label>End Date</label><input type="date" x-model="sumFilter.end"/></div>
+          <div class="field" style="flex:0 0 auto;justify-content:flex-end">
+            <label>&nbsp;</label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="preset-btn" @click="setSumPreset('today')">Today</button>
+              <button class="preset-btn" @click="setSumPreset('week')">This Week</button>
+              <button class="preset-btn" @click="setSumPreset('month')">This Month</button>
+              <button class="preset-btn" @click="setSumPreset('last_month')">Last Month</button>
+            </div>
+          </div>
+          <div class="field" style="flex:0 0 auto;justify-content:flex-end">
+            <label>&nbsp;</label>
+            <button class="btn-primary" @click="loadSummary()" :disabled="sumLoading">
+              <span x-show="!sumLoading">Load Summary</span>
+              <span x-show="sumLoading"><span class="spin"></span> Loading</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tbl-card" x-show="summary.length>0" x-cloak>
+      <div class="tbl-toolbar">
+        <span class="meta" x-text="summary.length+' employees'"></span>
+        <input type="text" x-model="sumSearch" placeholder="Search..."/>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Name</th><th>Department</th><th>Days Present</th><th>Total Hours</th><th>Avg Arrival</th>
+          </tr></thead>
+          <tbody>
+            <template x-for="emp in filteredSummary" :key="emp.user_id">
+              <tr @click="openSummaryDetail(emp.user_id, emp.user_name)">
+                <td x-text="emp.user_name"></td>
+                <td x-text="emp.department||'—'"></td>
+                <td x-text="emp.days_present"></td>
+                <td x-text="emp.total_hours"></td>
+                <td class="mono" x-text="emp.avg_arrival||'—'"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="empty" x-show="summary.length===0&&!sumLoading" x-cloak>Select a date range and click Load Summary.</div>
+  </div>
+
+  <!-- ───────── SETTINGS TAB ───────── -->
+  <div x-show="tab==='settings'" x-cloak>
+    <div class="g2">
+      <!-- Auto-sync -->
+      <div class="card">
+        <div class="card-head">Auto-Sync</div>
+        <div class="card-body">
+          <div class="toggle-wrap">
+            <label class="toggle">
+              <input type="checkbox" x-model="sync.enabled" @change="saveSync()"/>
+              <span class="toggle-slider"></span>
+            </label>
+            <span x-text="sync.enabled ? 'Enabled' : 'Disabled'" style="font-weight:500"></span>
+          </div>
+          <div class="field">
+            <label>Interval (minutes)</label>
+            <input type="number" x-model="sync.interval_min" min="1" max="1440"
+                   @change="saveSync()" style="max-width:100px"/>
+          </div>
+          <div class="sync-status-row">
+            <span class="sync-dot"
+                  :class="sync.busy?'busy':sync.last_status.startsWith('ok')?'ok':sync.last_status==='never'?'off':'err'"></span>
+            <div>
+              <div style="font-weight:500" x-text="sync.last_status"></div>
+              <div style="font-size:11px;color:var(--tx-f)" x-text="sync.last_at ? 'Last sync: '+relTime(sync.last_at) : 'Never synced'"></div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" @click="triggerSync()" :disabled="sync.busy||!connected">
+              <span x-show="!sync.busy">Sync Now</span>
+              <span x-show="sync.busy"><span class="spin"></span> Syncing</span>
+            </button>
+            <span style="font-size:12px;color:var(--tx-f);align-self:center" x-show="!connected">Requires connected device</span>
+          </div>
+          <p style="font-size:12px;color:var(--tx-f)">Auto-sync resets on restart. Enable it again after restarting the server.</p>
+        </div>
+      </div>
+
+      <!-- Alias quick stats -->
+      <div class="card">
+        <div class="card-head">Employee Roster</div>
+        <div class="card-body">
+          <div style="font-size:32px;font-weight:700;color:var(--ac)" x-text="Object.keys(aliases).length"></div>
+          <div style="color:var(--tx-m);font-size:13px">employees configured</div>
+          <div class="btn-row" style="margin-top:4px">
+            <button class="btn-primary" @click="importAliases()" :disabled="!connected||importingAliases">
+              <span x-show="!importingAliases">Import from Device</span>
+              <span x-show="importingAliases"><span class="spin"></span> Importing</span>
+            </button>
+            <button class="btn-ghost" @click="openAliasAdd()">+ Add Manually</button>
+          </div>
+          <p style="font-size:12px;color:var(--tx-f)">"Import" pulls the device's user list and pre-fills names. You can then rename each one.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Aliases table -->
+    <div class="tbl-card" x-show="Object.keys(aliases).length>0" x-cloak>
+      <div class="tbl-toolbar">
+        <span class="meta" x-text="Object.keys(aliases).length+' employees'"></span>
+        <input class="alias-search" type="text" x-model="aliasSearch" placeholder="Search..."/>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Device ID</th><th>Display Name</th><th>Department</th><th style="width:90px"></th></tr></thead>
+          <tbody>
+            <template x-for="[uid, info] in filteredAliases" :key="uid">
+              <tr class="alias-row">
+                <td class="alias-uid" x-text="uid"></td>
+                <td x-text="info.display_name"></td>
+                <td x-text="info.department||'—'"></td>
+                <td>
+                  <div class="btn-row">
+                    <button class="btn-ghost btn-sm" @click="openAliasEdit(uid,info)">Edit</button>
+                    <button class="btn-danger btn-sm" @click="deleteAlias(uid)">Del</button>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="empty" x-show="Object.keys(aliases).length===0" x-cloak>No employees configured. Import from device or add manually.</div>
+  </div>
+
+</main>
+
+<!-- ── Device Add/Edit Modal ── -->
+<div class="overlay" x-show="modal.show" x-cloak @click.self="modal.show=false">
+  <div class="modal" @click.stop>
+    <div class="modal-title" x-text="modal.mode==='add'?'Add Device':'Edit Device'"></div>
+    <div class="modal-fields">
+      <div class="field"><label>Device Name *</label><input type="text" x-model="modal.name" placeholder="Main Entrance"/></div>
+      <div class="field"><label>IP Address *</label><input type="text" x-model="modal.ip" placeholder="192.168.1.100"/></div>
+      <div class="field"><label>Port</label><input type="number" x-model="modal.port" placeholder="4370"/></div>
+      <div x-show="modal.error" x-cloak class="toast error" x-text="modal.error"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost" @click="modal.show=false">Cancel</button>
+      <button class="btn-primary" @click="saveDevice()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Alias Add/Edit Modal ── -->
+<div class="overlay" x-show="aliasModal.show" x-cloak @click.self="aliasModal.show=false">
+  <div class="modal" @click.stop>
+    <div class="modal-title" x-text="aliasModal.isNew?'Add Employee':'Edit Employee'"></div>
+    <div class="modal-fields">
+      <div class="field">
+        <label>Device User ID *</label>
+        <input type="text" x-model="aliasModal.user_id" :disabled="!aliasModal.isNew" placeholder="e.g. 1"/>
+      </div>
+      <div class="field"><label>Display Name *</label><input type="text" x-model="aliasModal.display_name" placeholder="Juan dela Cruz"/></div>
+      <div class="field"><label>Department</label><input type="text" x-model="aliasModal.department" placeholder="IT / HR / Operations…"/></div>
+      <div x-show="aliasModal.error" x-cloak class="toast error" x-text="aliasModal.error"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-ghost" @click="aliasModal.show=false">Cancel</button>
+      <button class="btn-primary" @click="saveAlias()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Detail Modal (Log records for one user) ── -->
+<div class="overlay" x-show="detail.show" x-cloak @click.self="detail.show=false">
+  <div class="modal modal-lg" @click.stop>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+      <div class="modal-title" style="margin:0" x-text="detail.userName+' ('+detail.userId+')'"></div>
+      <span style="flex:1"></span>
+      <button class="btn-ghost btn-sm" @click="detail.show=false">Close</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <span class="badge in"  x-text="detail.checkins+' check-ins'"></span>
+      <span class="badge out" x-text="detail.checkouts+' check-outs'"></span>
+    </div>
+    <div class="tbl-wrap" style="flex:1;border:1px solid var(--bdr);border-radius:var(--rs)">
+      <table>
+        <thead><tr><th>Date</th><th>Time</th><th>Status</th><th>Device</th></tr></thead>
+        <tbody>
+          <template x-for="(log,i) in detail.logs" :key="i">
+            <tr :class="log.status==='Check In'?'row-in':'row-out'">
+              <td class="mono" x-text="log.timestamp.slice(0,10)"></td>
+              <td class="mono" x-text="log.timestamp.slice(11,19)"></td>
+              <td><span class="badge" :class="log.status==='Check In'?'in':'out'" x-text="log.status"></span></td>
+              <td x-text="log.device_name"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+    <div class="modal-foot">
+      <div class="dd" x-data="{open:false}">
+        <button class="btn-dark" @click="open=!open">Export ▾</button>
+        <div class="dd-menu dd-up" x-show="open" @click.outside="open=false" x-cloak>
+          <button @click="exportUserLogs('csv');open=false">CSV</button>
+          <button @click="exportUserLogs('excel');open=false">Excel</button>
+          <button @click="exportUserLogs('pdf');open=false">PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── App Logic ── -->
+<script>
+function app() {
+  return {
+    // Tab
+    tab: 'logs',
+
+    // Device connection
+    devices: [], selectedDeviceName: '',
+    form: { ip: '', port: 4370, name: '' },
+    connected: false, connectedDevice: null, connecting: false,
+
+    // Logs
+    loading: false, records: [], dataSource: 'live',
+    searchQ: '', sortCol: 'timestamp', sortDir: 'asc',
+    filter: { start: daysAgo(30), end: today(), person: '' },
+    logColumns: [
+      { key:'user_id',    label:'ID'     },
+      { key:'user_name',  label:'Name'   },
+      { key:'department', label:'Dept'   },
+      { key:'date',       label:'Date'   },
+      { key:'time',       label:'Time'   },
+      { key:'status',     label:'Status' },
+    ],
+
+    // Live
+    liveLoading: false, inNow: [], absentToday: [], liveAsOf: null, _liveTimer: null,
+
+    // Summary
+    sumLoading: false, summary: [],
+    sumFilter: { start: daysAgo(30), end: today() }, sumSearch: '',
+
+    // Sync
+    sync: { enabled: false, interval_min: 10, last_at: null, last_status: 'never', busy: false },
+    _syncTimer: null,
+
+    // Aliases
+    aliases: {}, aliasSearch: '', importingAliases: false,
+    aliasModal: { show: false, isNew: true, user_id: '', display_name: '', department: '', error: '' },
+
+    // Status toast
+    statusMsg: '', statusType: 'ok', _statusTimer: null,
+
+    // Modals
+    modal:  { show:false, mode:'add', name:'', ip:'', port:4370, origName:'', error:'' },
+    detail: { show:false, userId:'', userName:'', logs:[], checkins:0, checkouts:0 },
+
+    // ── Computed ──────────────────────────────────────────────────────────────
+
+    get logSummary() {
+      return {
+        checkins:  this.records.filter(r => r.status === 'Check In').length,
+        checkouts: this.records.filter(r => r.status === 'Check Out').length,
+        users:     new Set(this.records.map(r => r.user_id)).size,
+      };
+    },
+
+    get personOptions() {
+      const seen = new Map();
+      for (const r of this.records) {
+        if (!seen.has(r.user_id)) seen.set(r.user_id, r.user_name || r.user_id);
+      }
+      return [...seen.entries()]
+        .map(([id, name]) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+
+    get sortedRecords() {
+      const q   = this.searchQ.toLowerCase();
+      const pid = this.filter.person;
+      let rows = this.records.filter(r => {
+        if (pid && r.user_id !== pid) return false;
+        if (!q) return true;
+        return (r.user_id||'').toLowerCase().includes(q) ||
+               (r.user_name||'').toLowerCase().includes(q) ||
+               (r.department||'').toLowerCase().includes(q) ||
+               (r.status||'').toLowerCase().includes(q) ||
+               (r.timestamp||'').includes(q);
+      });
+      const col = this.sortCol, dir = this.sortDir === 'asc' ? 1 : -1;
+      rows.sort((a, b) => {
+        const av = col==='date'?a.timestamp.slice(0,10):col==='time'?a.timestamp.slice(11,19):(a[col]??'');
+        const bv = col==='date'?b.timestamp.slice(0,10):col==='time'?b.timestamp.slice(11,19):(b[col]??'');
+        return av < bv ? -dir : av > bv ? dir : 0;
+      });
+      return rows;
+    },
+
+    get filteredSummary() {
+      const q = this.sumSearch.toLowerCase();
+      return q ? this.summary.filter(e =>
+        e.user_name.toLowerCase().includes(q) ||
+        (e.department||'').toLowerCase().includes(q)
+      ) : this.summary;
+    },
+
+    get filteredAliases() {
+      const q = this.aliasSearch.toLowerCase();
+      return Object.entries(this.aliases).filter(([uid, info]) =>
+        !q || uid.includes(q) ||
+        (info.display_name||'').toLowerCase().includes(q) ||
+        (info.department||'').toLowerCase().includes(q)
+      );
+    },
+
+    // ── Init ──────────────────────────────────────────────────────────────────
+
+    async init() {
+      await Promise.all([this.loadDevices(), this.refreshStatus(), this.loadAliases()]);
+      this.loadSync();
+      this._syncTimer = setInterval(() => this.loadSync(), 15000);
+      this.$watch('tab', t => {
+        if (t === 'live') {
+          this.loadLive();
+          this._liveTimer = setInterval(() => this.loadLive(), 60000);
+        } else {
+          clearInterval(this._liveTimer); this._liveTimer = null;
+        }
+      });
+    },
+
+    // ── Device ────────────────────────────────────────────────────────────────
+
+    async loadDevices()  { this.devices = await (await fetch('/api/devices')).json(); },
+    async refreshStatus() {
+      const d = await (await fetch('/api/status')).json();
+      this.connected = d.connected; this.connectedDevice = d.device;
+      if (d.device) { this.form.ip = d.device.ip; this.form.port = d.device.port; this.form.name = d.device.name; }
+    },
+    onDeviceSelect() {
+      const d = this.devices.find(x => x.name === this.selectedDeviceName);
+      if (d) { this.form.ip = d.ip; this.form.port = d.port; this.form.name = d.name; }
+    },
+    async connectDevice() {
+      this.connecting = true; this.setStatus('');
+      try {
+        const res  = await fetch('/api/connect', { method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ ip:this.form.ip, port:this.form.port, name:this.form.name }) });
+        const data = await res.json();
+        if (!res.ok) { this.setStatus(data.error||'Connection failed.','error'); return; }
+        this.connected = true; this.connectedDevice = data.device;
+        this.setStatus('Connected to '+data.device.name+' ('+data.device.ip+')','ok');
+        await this.loadDevices();
+      } catch(e) { this.setStatus('Error: '+e.message,'error'); }
+      finally    { this.connecting = false; }
+    },
+    async disconnectDevice() {
+      await fetch('/api/disconnect', { method:'POST' });
+      this.connected = false; this.connectedDevice = null;
+      this.setStatus('Disconnected.','warn');
+    },
+
+    // ── Modals (device) ───────────────────────────────────────────────────────
+
+    openAddModal()  { this.modal = { show:true, mode:'add', name:'', ip:'', port:4370, origName:'', error:'' }; },
+    openEditModal() {
+      const d = this.devices.find(x => x.name === this.selectedDeviceName);
+      if (!d) return;
+      this.modal = { show:true, mode:'edit', name:d.name, ip:d.ip, port:d.port, origName:d.name, error:'' };
+    },
+    async saveDevice() {
+      this.modal.error = '';
+      const { mode, name, ip, port, origName } = this.modal;
+      if (!name.trim()||!ip.trim()) { this.modal.error='Name and IP are required.'; return; }
+      const body = JSON.stringify({ name:name.trim(), ip:ip.trim(), port });
+      const res  = mode==='add'
+        ? await fetch('/api/devices', { method:'POST', headers:{'Content-Type':'application/json'}, body })
+        : await fetch('/api/devices/'+encodeURIComponent(origName), { method:'PUT', headers:{'Content-Type':'application/json'}, body });
+      const data = await res.json();
+      if (!res.ok) { this.modal.error = data.error||'Failed.'; return; }
+      this.modal.show = false; await this.loadDevices();
+      this.setStatus(mode==='add'?'Device added.':'Device updated.','ok');
+    },
+    async deleteDevice() {
+      if (!this.selectedDeviceName||!confirm('Delete "'+this.selectedDeviceName+'"?')) return;
+      const res  = await fetch('/api/devices/'+encodeURIComponent(this.selectedDeviceName), { method:'DELETE' });
+      const data = await res.json();
+      if (!res.ok) { this.setStatus(data.error||'Delete failed.','error'); return; }
+      this.selectedDeviceName = ''; this.form = { ip:'', port:4370, name:'' };
+      await this.loadDevices(); this.setStatus('Device removed.','ok');
+    },
+
+    // ── Logs ──────────────────────────────────────────────────────────────────
+
+    async fetchLive()  { await this.fetchAttendance('live'); },
+    async fetchCache() { await this.fetchAttendance('cache'); },
+    async fetchAttendance(source) {
+      this.loading = true; this.setStatus('');
+      try {
+        const res  = await fetch('/api/attendance/raw', { method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ start_date:this.filter.start, end_date:this.filter.end, source }) });
+        const data = await res.json();
+        if (!res.ok) { this.setStatus(data.error||'Fetch failed.','error'); return; }
+        this.records = data.records||[]; this.dataSource = data.source||source;
+        this.filter.person = '';  // reset person filter on new load
+        this.setStatus(this.records.length===0
+          ? 'No records in this date range.'
+          : 'Loaded '+this.records.length+' records ('+this.dataSource+').', this.records.length===0?'warn':'ok');
+      } catch(e) { this.setStatus('Error: '+e.message,'error'); }
+      finally    { this.loading = false; }
+    },
+    setSort(key) {
+      if (this.sortCol===key) this.sortDir=this.sortDir==='asc'?'desc':'asc';
+      else { this.sortCol=key; this.sortDir='asc'; }
+    },
+    setPreset(p)    { applyPreset(this.filter, p); },
+    setSumPreset(p) { applyPreset(this.sumFilter, p); },
+
+    // ── Export ────────────────────────────────────────────────────────────────
+
+    async exportData(fmt)     { await this._doExport(fmt, this.records, this.connectedDevice?.name??'Unknown'); },
+    async exportUserLogs(fmt) { await this._doExport(fmt, this.detail.logs, this.detail.userName); },
+    async _doExport(fmt, records, name) {
+      if (!records.length) { this.setStatus('No records to export.','warn'); return; }
+      const res = await fetch('/api/attendance/export/'+fmt, { method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ records, device_name:name, start_date:this.filter.start, end_date:this.filter.end }) });
+      if (!res.ok) { this.setStatus('Export failed.','error'); return; }
+      const blob = await res.blob();
+      const cd   = res.headers.get('Content-Disposition')||'';
+      const fname = (cd.match(/filename="?([^"]+)"?/)||[])[1]||'attendance.'+fmt;
+      const url  = URL.createObjectURL(blob);
+      Object.assign(document.createElement('a'),{ href:url, download:fname }).click();
+      URL.revokeObjectURL(url);
+    },
+
+    // Detail modal
+    openDetail(userId, userName) {
+      const logs = this.records.filter(r => r.user_id===userId);
+      if (!logs.length) return;
+      this.detail = { show:true, userId, userName, logs,
+        checkins:  logs.filter(l=>l.status==='Check In').length,
+        checkouts: logs.filter(l=>l.status==='Check Out').length };
+    },
+    openSummaryDetail(userId, userName) {
+      const logs = this.records.filter(r => r.user_id===userId);
+      if (!logs.length) {
+        this.setStatus('Load logs first via the Logs tab for this date range.','warn'); return;
+      }
+      this.detail = { show:true, userId, userName, logs,
+        checkins:  logs.filter(l=>l.status==='Check In').length,
+        checkouts: logs.filter(l=>l.status==='Check Out').length };
+    },
+
+    // ── Live ──────────────────────────────────────────────────────────────────
+
+    async loadLive() {
+      this.liveLoading = true;
+      try {
+        const [inRes, abRes] = await Promise.all([fetch('/api/live/in-now'), fetch('/api/live/absent')]);
+        const inData = await inRes.json(); const abData = await abRes.json();
+        this.inNow       = inData.records  || [];
+        this.absentToday = abData.records  || [];
+        this.liveAsOf    = inData.as_of    || new Date().toISOString();
+      } catch(e) { this.setStatus('Live refresh failed: '+e.message,'error'); }
+      finally    { this.liveLoading = false; }
+    },
+
+    // ── Summary ───────────────────────────────────────────────────────────────
+
+    async loadSummary() {
+      this.sumLoading = true;
+      try {
+        const res  = await fetch('/api/summary', { method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ start_date:this.sumFilter.start, end_date:this.sumFilter.end }) });
+        const data = await res.json();
+        this.summary = data.summary || [];
+        if (!this.summary.length) this.setStatus('No records found for this range.','warn');
+      } catch(e) { this.setStatus('Error: '+e.message,'error'); }
+      finally    { this.sumLoading = false; }
+    },
+
+    // ── Sync ──────────────────────────────────────────────────────────────────
+
+    async loadSync() {
+      const data = await (await fetch('/api/sync/status')).json();
+      this.sync  = data;
+    },
+    async saveSync() {
+      await fetch('/api/sync/config', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ enabled:this.sync.enabled, interval_min:Number(this.sync.interval_min) }) });
+    },
+    async triggerSync() {
+      const res  = await fetch('/api/sync/trigger', { method:'POST' });
+      const data = await res.json();
+      if (!res.ok) { this.setStatus(data.error||'Sync failed.','error'); return; }
+      this.setStatus('Sync started.','ok');
+      setTimeout(() => this.loadSync(), 3000);
+    },
+
+    // ── Aliases ───────────────────────────────────────────────────────────────
+
+    async loadAliases() {
+      this.aliases = await (await fetch('/api/aliases')).json();
+    },
+    openAliasAdd() {
+      this.aliasModal = { show:true, isNew:true, user_id:'', display_name:'', department:'', error:'' };
+    },
+    openAliasEdit(uid, info) {
+      this.aliasModal = { show:true, isNew:false, user_id:uid,
+        display_name:info.display_name||'', department:info.department||'', error:'' };
+    },
+    async saveAlias() {
+      this.aliasModal.error = '';
+      const { user_id, display_name, department } = this.aliasModal;
+      if (!user_id.trim()||!display_name.trim()) { this.aliasModal.error='ID and name are required.'; return; }
+      const res  = await fetch('/api/aliases/'+encodeURIComponent(user_id.trim()), {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ display_name:display_name.trim(), department:department.trim() }) });
+      if (!res.ok) { this.aliasModal.error='Save failed.'; return; }
+      this.aliasModal.show = false;
+      await this.loadAliases();
+      this.setStatus('Employee saved.','ok');
+    },
+    async deleteAlias(uid) {
+      if (!confirm('Remove alias for User ID '+uid+'?')) return;
+      await fetch('/api/aliases/'+encodeURIComponent(uid), { method:'DELETE' });
+      await this.loadAliases(); this.setStatus('Employee removed.','ok');
+    },
+    async importAliases() {
+      this.importingAliases = true;
+      try {
+        const res  = await fetch('/api/aliases/import', { method:'POST' });
+        const data = await res.json();
+        if (!res.ok) { this.setStatus(data.error||'Import failed.','error'); return; }
+        await this.loadAliases();
+        this.setStatus('Imported '+data.added+' new employees ('+data.total+' total).','ok');
+      } catch(e) { this.setStatus('Error: '+e.message,'error'); }
+      finally    { this.importingAliases = false; }
+    },
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    setStatus(msg, type='ok') {
+      this.statusMsg = msg; this.statusType = type;
+      if (this._statusTimer) clearTimeout(this._statusTimer);
+      if (msg) this._statusTimer = setTimeout(() => { this.statusMsg = ''; }, 8000);
+    },
+    relTime(iso) {
+      if (!iso) return 'never';
+      const s = (Date.now() - new Date(iso).getTime()) / 1000;
+      if (s < 5)     return 'just now';
+      if (s < 60)    return Math.floor(s)+'s ago';
+      if (s < 3600)  return Math.floor(s/60)+'m ago';
+      if (s < 86400) return Math.floor(s/3600)+'h ago';
+      return Math.floor(s/86400)+'d ago';
+    },
+  };
+}
+
+function today() { return new Date().toISOString().slice(0,10); }
+function daysAgo(n) { const d = new Date(); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); }
+
+function applyPreset(filter, preset) {
+  const now = new Date();
+  if (preset === 'today') {
+    filter.start = filter.end = today();
+  } else if (preset === 'week') {
+    const day  = now.getDay(); // 0=Sun
+    const mon  = new Date(now); mon.setDate(now.getDate() - (day===0?6:day-1));
+    filter.start = mon.toISOString().slice(0,10); filter.end = today();
+  } else if (preset === 'month') {
+    filter.start = today().slice(0,7)+'-01'; filter.end = today();
+  } else if (preset === 'last_month') {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
+    const y = d.getFullYear(), m = d.getMonth();
+    const last = new Date(y, m+1, 0).getDate();
+    filter.start = `${y}-${String(m+1).padStart(2,'0')}-01`;
+    filter.end   = `${y}-${String(m+1).padStart(2,'0')}-${last}`;
+  }
+}
+</script>
+</body>
+</html>
