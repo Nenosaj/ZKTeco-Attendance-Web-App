@@ -6,7 +6,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN apk upgrade --no-cache \
     && python -m pip install --no-cache-dir -r requirements.txt \
-    && python -m pip uninstall -y wheel pip \
+    && python -m pip check \
+    && python -m pip uninstall -y wheel setuptools pip \
     && rm -rf /usr/local/lib/python3.11/ensurepip
 
 COPY app.py attendance_system.py ./
