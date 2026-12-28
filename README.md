@@ -44,7 +44,7 @@ cd ZKTeco-Attendance-Web-App
 
 ### 2. Configure your device
 
-Edit `devices.json` with your ZKTeco device's IP and port:
+Copy `devices.json.example` to `devices.json` on a fresh checkout, then edit it with your ZKTeco device's IP and port. Keep the configured file outside source control.
 
 ```json
 [
